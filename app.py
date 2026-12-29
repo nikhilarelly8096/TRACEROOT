@@ -3154,6 +3154,40 @@ def product_image(filename):
 # APPLICATION ENTRY POINT
 # ==================================================
 
+# ==================================================
+# SEARCH ENGINE DISCOVERY (public pages only)
+# ==================================================
+
+PUBLIC_SITE_URL = "https://freshtrack-app-9tj8.onrender.com"
+
+
+@app.get("/sitemap.xml")
+def public_sitemap():
+    from xml.etree.ElementTree import Element, SubElement, tostring
+    from flask import Response
+
+    namespace = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    root = Element("urlset", xmlns=namespace)
+    for endpoint in ("index", "crops_page"):
+        entry = SubElement(root, "url")
+        SubElement(entry, "loc").text = PUBLIC_SITE_URL + url_for(endpoint)
+    return Response(
+        tostring(root, encoding="utf-8", xml_declaration=True),
+        content_type="application/xml; charset=utf-8"
+    )
+
+
+@app.get("/robots.txt")
+def public_robots():
+    from flask import Response
+
+    return Response(
+        "User-agent: *\nAllow: /\n"
+        f"Sitemap: {PUBLIC_SITE_URL}/sitemap.xml\n",
+        content_type="text/plain; charset=utf-8"
+    )
+
+
 if __name__ == "__main__":
 
     port = int(os.getenv("PORT", "5000"))
