@@ -78,6 +78,19 @@ if not SECRET_KEY:
 
 app = Flask(__name__)
 
+
+@app.route("/google263562f92b87f503.html")
+def google_verification():
+    return send_from_directory(
+        BASE_DIR,
+        "google263562f92b87f503.html",
+        mimetype="text/html"
+    )
+
+
+# Your existing next line remains here
+
+
 # Maximum upload size: 5 MB
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 app.secret_key = SECRET_KEY
