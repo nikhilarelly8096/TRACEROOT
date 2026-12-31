@@ -2313,6 +2313,34 @@ def admin_update_product(product_id):
         return error_response("Unable to update product.", 500)
 
 
+@app.route("/api/admin/products/<int:product_id>", methods=["DELETE"])
+@admin_required
+def admin_delete_product(product_id):
+    product = query_one("SELECT id, image FROM products WHERE id = ?", (product_id,))
+    if not product:
+        return error_response("Product not found.", 404)
+
+    if query_one("SELECT id FROM orders WHERE product_id = ? LIMIT 1", (product_id,)):
+        return error_response("This product has order history and cannot be deleted.", 409)
+
+    try:
+        with get_db() as connection:
+            connection.execute("DELETE FROM cart WHERE product_id = ?", (product_id,))
+            connection.execute("DELETE FROM inventory WHERE product_id = ?", (product_id,))
+            connection.execute("DELETE FROM market_rate_details WHERE product_id = ?", (product_id,))
+            connection.execute("DELETE FROM products WHERE id = ?", (product_id,))
+
+        image_name = (product.get("image") or "").strip()
+        if image_name and not image_name.startswith(("http://", "https://")):
+            image_path = (UPLOAD_FOLDER / Path(image_name).name).resolve()
+            if image_path.parent == UPLOAD_FOLDER.resolve() and image_path.exists():
+                image_path.unlink()
+
+        return success_response("Product deleted successfully.")
+    except Exception:
+        logger.exception("Admin product deletion failed.")
+        return error_response("Unable to delete product.", 500)
+
 # ==================================================
 # CART & ORDER APIs (buyer_id)
 # ==================================================
