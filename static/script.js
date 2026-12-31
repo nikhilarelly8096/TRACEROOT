@@ -2,9 +2,14 @@
 "use strict";
 
 /* ==========================================================
-   TRACEROOT - HOMEPAGE JAVASCRIPT
-   Products | Search | Categories | Cart | Market Rates
+   TRACEROOT - COMPLETE FRONTEND JAVASCRIPT
+   Product Marketplace | Search | Cart | Market Rates
 ========================================================== */
+
+
+/* =========================
+   1. API CONFIGURATION
+========================= */
 
 const API = {
     products: "/api/products",
@@ -17,18 +22,37 @@ const API = {
 const FALLBACK_IMAGE =
     "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop";
 
+
+/* =========================
+   2. APPLICATION STATE
+========================= */
+
 const state = {
     products: [],
     marketRates: [],
-    activeCategory: "All",
+    activeCategory: "",
     searchTerm: "",
     productRequestId: 0,
-    marketRequestId: 0
+    marketRequestId: 0,
+    searchTimer: null,
+    demandTimer: null
 };
 
-/* ==========================================================
-   GENERAL HELPERS
-========================================================== */
+
+/* =========================
+   3. DOM HELPERS
+========================= */
+
+const $ = (selector, parent = document) =>
+    parent.querySelector(selector);
+
+const $$ = (selector, parent = document) =>
+    Array.from(parent.querySelectorAll(selector));
+
+
+/* =========================
+   4. HTML SECURITY HELPERS
+========================= */
 
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, character => {
@@ -37,38 +61,61 @@ function escapeHtml(value) {
             "<": "&lt;",
             ">": "&gt;",
             '"': "&quot;",
-            "'": "&#39;"
+            "'": "&#039;"
         };
 
         return entities[character];
     });
 }
 
-function formatPrice(value) {
-    if (value === null || value === undefined || value === "") {
-        return "Price unavailable";
+
+function safeImageUrl(value) {
+    if (!value || typeof value !== "string") {
+        return FALLBACK_IMAGE;
     }
 
+    try {
+        const url = new URL(value, window.location.origin);
+
+        if (
+            url.protocol === "https:" ||
+            url.protocol === "http:"
+        ) {
+            return url.href;
+        }
+    } catch (error) {
+        console.warn("Invalid product image URL:", error);
+    }
+
+    return FALLBACK_IMAGE;
+}
+
+
+function formatPrice(value) {
     const number = Number(value);
 
     if (!Number.isFinite(number)) {
         return "Price unavailable";
     }
 
-    return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: "INR",
+    return "₹" + number.toLocaleString("en-IN", {
         maximumFractionDigits: 2
-    }).format(number);
+    });
 }
 
+
 function formatPriceOrNA(value) {
-    if (value === null || value === undefined || value === "") {
+    if (
+        value === null ||
+        value === undefined ||
+        value === ""
+    ) {
         return "N/A";
     }
 
     return formatPrice(value);
 }
+
 
 function formatNumber(value) {
     const number = Number(value);
@@ -77,8 +124,9 @@ function formatNumber(value) {
         return "0";
     }
 
-    return new Intl.NumberFormat("en-IN").format(number);
+    return number.toLocaleString("en-IN");
 }
+
 
 function formatDate(value) {
     if (!value) {
@@ -88,7 +136,7 @@ function formatDate(value) {
     const date = new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return String(value);
+        return escapeHtml(value);
     }
 
     return date.toLocaleDateString("en-IN", {
@@ -98,190 +146,289 @@ function formatDate(value) {
     });
 }
 
+
 function getProductImage(product) {
-    const image =
+    return safeImageUrl(
         product.image ||
         product.image_url ||
         product.photo ||
-        "";
-
-    if (
-        typeof image === "string" &&
-        (
-            image.startsWith("https://") ||
-            image.startsWith("http://") ||
-            image.startsWith("/")
-        )
-    ) {
-        return image;
-    }
-
-    return FALLBACK_IMAGE;
+        product.product_image ||
+        ""
+    );
 }
 
+
+/* =========================
+   5. MESSAGE SYSTEM
+========================= */
+
 function showMessage(message, type = "success") {
-    const container = document.getElementById("messageContainer");
+    const container = $("#messageContainer");
 
     if (!container) {
+        console.log(message);
         return;
     }
 
-    const notification = document.createElement("div");
+    const element = document.createElement("div");
 
-    notification.className = `alert alert-${type}`;
-    notification.textContent = message;
-    notification.setAttribute("role", "status");
+    element.className = `message ${type}`;
+    element.textContent = String(message);
 
-    container.appendChild(notification);
+    container.appendChild(element);
 
     window.setTimeout(() => {
-        notification.remove();
+        element.remove();
     }, 3500);
 }
 
-/* ==========================================================
-   API REQUEST
-========================================================== */
+
+/* =========================
+   6. API REQUEST HELPER
+========================= */
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
+    const config = {
+        method: options.method || "GET",
         credentials: "same-origin",
-        ...options,
         headers: {
-            Accept: "application/json",
-            ...(options.body ? {
-                "Content-Type": "application/json"
-            } : {}),
+            "Accept": "application/json",
             ...(options.headers || {})
         }
-    });
+    };
 
-    let data = {};
+    if (options.body !== undefined) {
+        config.headers["Content-Type"] = "application/json";
+        config.body = JSON.stringify(options.body);
+    }
 
     try {
-        data = await response.json();
-    } catch {
-        data = {};
-    }
+        const response = await fetch(url, config);
 
-    // Login-required responses should not interrupt homepage loading.
-    if (response.status === 401) {
+        const contentType =
+            response.headers.get("content-type") || "";
+
+        let data = {};
+
+        if (contentType.includes("application/json")) {
+            data = await response.json();
+        } else {
+            const text = await response.text();
+
+            data = {
+                message: text
+            };
+        }
+
+        if (response.status === 401) {
+            return {
+                success: false,
+                unauthorized: true,
+                message: data.message || "Please log in first."
+            };
+        }
+
+        if (!response.ok) {
+            return {
+                success: false,
+                status: response.status,
+                message:
+                    data.message ||
+                    data.error ||
+                    "Something went wrong."
+            };
+        }
+
+        return data;
+
+    } catch (error) {
+        console.error("API request failed:", error);
+
         return {
             success: false,
-            unauthorized: true
+            networkError: true,
+            message: "Unable to connect to the server."
         };
     }
-
-    if (!response.ok || data.success === false) {
-        throw new Error(
-            data.message ||
-            data.error ||
-            `Request failed (${response.status})`
-        );
-    }
-
-    return data;
 }
 
-/* ==========================================================
-   PRODUCT CARD
-========================================================== */
 
-function createProductCard(product) {
-    const id = Number(product.id);
+/* =========================
+   7. MOBILE NAVIGATION
+========================= */
 
-    if (!Number.isFinite(id)) {
-        return "";
+function initializeNavigation() {
+    const menuToggle = $("#menuToggle");
+    const navigation = $("#mainNavigation");
+
+    if (!menuToggle || !navigation) {
+        return;
     }
 
+    menuToggle.addEventListener("click", () => {
+        const isOpen = navigation.classList.toggle("open");
+
+        menuToggle.setAttribute(
+            "aria-expanded",
+            String(isOpen)
+        );
+    });
+
+    $$(".navigation a").forEach(link => {
+        link.addEventListener("click", () => {
+            navigation.classList.remove("open");
+
+            menuToggle.setAttribute(
+                "aria-expanded",
+                "false"
+            );
+        });
+    });
+
+    document.addEventListener("click", event => {
+        if (
+            !navigation.contains(event.target) &&
+            !menuToggle.contains(event.target)
+        ) {
+            navigation.classList.remove("open");
+
+            menuToggle.setAttribute(
+                "aria-expanded",
+                "false"
+            );
+        }
+    });
+}
+
+
+/* =========================
+   8. PRODUCT LOADING STATE
+========================= */
+
+function showProductLoading() {
+    const grid = $("#productGrid");
+
+    if (!grid) return;
+
+    grid.innerHTML = `
+        <div class="loading-state">
+            <span class="loading-spinner"></span>
+            <p>Loading fresh products...</p>
+        </div>
+    `;
+}
+
+
+function showProductEmpty(message = "No products found.") {
+    const grid = $("#productGrid");
+
+    if (!grid) return;
+
+    grid.innerHTML = `
+        <div class="empty-state">
+            <span style="font-size:32px;">🥬</span>
+            <p>${escapeHtml(message)}</p>
+        </div>
+    `;
+}
+
+
+/* =========================
+   9. PRODUCT CARD
+========================= */
+
+function createProductCard(product) {
+    const id = product.id;
+
     const name = escapeHtml(product.name || "Unnamed Product");
-    const category = escapeHtml(product.category || "General");
+
+    const category = escapeHtml(
+        product.category || "Agriculture"
+    );
 
     const description = escapeHtml(
         product.description || "Fresh agricultural product."
     );
 
-    const unit = escapeHtml(product.unit || "kg");
+    const image = escapeHtml(getProductImage(product));
+
+    const unit = escapeHtml(product.unit || "unit");
 
     const price = formatPrice(product.price);
-
-    const marketRate =
-        product.market_rate !== null &&
-        product.market_rate !== undefined
-            ? formatPrice(product.market_rate)
-            : "Unavailable";
 
     const stock = Number(
         product.available_stock ?? product.stock ?? 0
     );
 
-    const image = escapeHtml(getProductImage(product));
-
-    const farmer = escapeHtml(
+    const farmerName = escapeHtml(
         product.farmer_name || "Local Farmer"
     );
 
-    const available = Number.isFinite(stock) && stock > 0;
+    const numericId = Number(id);
+
+    const validId =
+        id !== null &&
+        id !== undefined &&
+        String(id).trim() !== "" &&
+        Number.isSafeInteger(numericId) &&
+        numericId > 0;
+
+    const stockText = Number.isFinite(stock)
+        ? formatNumber(stock)
+        : "0";
 
     return `
         <article class="product-card">
 
-            <div class="product-image-wrapper">
+            <img
+                src="${image}"
+                alt="${name}"
+                loading="lazy"
+                onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
 
-                <img
-                    src="${image}"
-                    alt="${name}"
-                    class="product-image"
-                    loading="lazy"
-                    onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
+            <div class="product-card-content">
 
                 <span class="product-category">
                     ${category}
                 </span>
 
-            </div>
-
-            <div class="product-info">
-
                 <h3>${name}</h3>
 
-                <p class="product-description">
-                    ${description}
-                </p>
+                <p>${description}</p>
 
                 <p class="product-farmer">
-                    Farmer: ${farmer}
+                    👨‍🌾 ${farmerName}
                 </p>
 
-                <div class="product-price-row">
-
-                    <strong class="product-price">
-                        ${price}
-                    </strong>
-
-                    <span class="product-unit">
-                        / ${unit}
-                    </span>
-
+                <div class="product-price">
+                    ${price}
+                    <small>/ ${unit}</small>
                 </div>
 
-                <p class="product-market-rate">
-                    Market Rate: ${marketRate}
-                </p>
-
                 <p class="product-stock">
-                    ${available
-                        ? `Available: ${formatNumber(stock)} ${unit}`
-                        : "Currently unavailable"}
+                    Available stock: ${stockText}
                 </p>
 
-                <button
-                    type="button"
-                    class="btn btn-primary add-cart-button"
-                    data-product-id="${id}"
-                    ${available ? "" : "disabled"}>
-                    ${available ? "Add to Cart" : "Out of Stock"}
-                </button>
+                ${
+                    validId
+                        ? `
+                            <button
+                                class="add-cart-button"
+                                type="button"
+                                data-product-id="${numericId}"
+                                ${stock <= 0 ? "disabled" : ""}>
+                                ${stock <= 0 ? "Out of Stock" : "🛒 Add to Cart"}
+                            </button>
+                        `
+                        : `
+                            <button
+                                class="add-cart-button"
+                                type="button"
+                                disabled>
+                                Unavailable
+                            </button>
+                        `
+                }
 
             </div>
 
@@ -289,529 +436,563 @@ function createProductCard(product) {
     `;
 }
 
-/* ==========================================================
-   LOAD PRODUCTS
-========================================================== */
 
-async function loadProducts(
-    search = state.searchTerm,
-    category = state.activeCategory
-) {
-    const grid = document.getElementById("productGrid");
+/* =========================
+   10. RENDER PRODUCTS
+========================= */
 
-    if (!grid) {
+function renderProducts(products) {
+    const grid = $("#productGrid");
+
+    if (!grid) return;
+
+    if (!Array.isArray(products) || products.length === 0) {
+        showProductEmpty("No products available right now.");
         return;
     }
+
+    grid.innerHTML = products
+        .map(createProductCard)
+        .join("");
+}
+
+
+/* =========================
+   11. PRODUCT LOADING
+========================= */
+
+async function loadProducts(
+    search = "",
+    category = ""
+) {
+    const grid = $("#productGrid");
+
+    if (!grid) return;
 
     const requestId = ++state.productRequestId;
 
-    state.searchTerm = search;
-    state.activeCategory = category;
+    state.searchTerm = search.trim();
+    state.activeCategory = category.trim();
 
-    grid.innerHTML = `
-        <div class="loading">
-            Loading products...
-        </div>
-    `;
+    showProductLoading();
 
     const params = new URLSearchParams();
 
-    if (search.trim()) {
-        params.set("search", search.trim());
+    if (state.searchTerm) {
+        params.set("search", state.searchTerm);
     }
 
-    if (category && category.toLowerCase() !== "all") {
-        params.set("category", category);
+    if (state.activeCategory) {
+        params.set("category", state.activeCategory);
     }
 
-    try {
-        const url = `${API.products}?${params.toString()}`;
+    const query = params.toString();
 
-        const data = await apiRequest(url);
+    const url = query
+        ? `${API.products}?${query}`
+        : API.products;
 
-        if (requestId !== state.productRequestId) {
-            return;
-        }
+    const data = await apiRequest(url);
 
-        if (data.unauthorized) {
-            grid.innerHTML = `
-                <div class="empty-state">
-                    <h3>Please log in</h3>
-                    <p>Log in to view this content.</p>
-                </div>
-            `;
-            return;
-        }
-
-        const products = Array.isArray(data.products)
-            ? data.products
-            : [];
-
-        state.products = products;
-
-        if (products.length === 0) {
-            grid.innerHTML = `
-                <div class="empty-state">
-                    <h3>No products found</h3>
-                    <p>Try another search or category.</p>
-                </div>
-            `;
-
-            return;
-        }
-
-        grid.innerHTML = products
-            .map(createProductCard)
-            .join("");
-
-    } catch (error) {
-        if (requestId !== state.productRequestId) {
-            return;
-        }
-
-        console.error("Product loading error:", error);
-
-        grid.innerHTML = `
-            <div class="empty-state">
-                <h3>Unable to load products</h3>
-                <p>${escapeHtml(error.message)}</p>
-
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    id="retryProducts">
-                    Try Again
-                </button>
-            </div>
-        `;
-    }
-}
-
-/* ==========================================================
-   PRODUCT SEARCH
-========================================================== */
-
-let searchTimeout = null;
-let lastRecordedSearch = "";
-
-function initializeSearch() {
-    const searchInput = document.getElementById("productSearch");
-    const searchButton = document.getElementById("searchButton");
-
-    if (!searchInput) {
+    if (requestId !== state.productRequestId) {
         return;
     }
+
+    if (data.unauthorized) {
+        showProductEmpty("Please log in to access these products.");
+        return;
+    }
+
+    if (data.networkError) {
+        showProductEmpty(
+            "Unable to load products. Please check your connection."
+        );
+
+        return;
+    }
+
+    if (data.success === false) {
+        showProductEmpty(
+            data.message || "Unable to load products."
+        );
+
+        return;
+    }
+
+    const products =
+        data.products ||
+        data.items ||
+        data.data?.products ||
+        [];
+
+    if (!Array.isArray(products)) {
+        showProductEmpty("Unexpected product response.");
+        console.error("Unexpected products API response:", data);
+        return;
+    }
+
+    state.products = products;
+
+    renderProducts(products);
+}
+
+
+/* =========================
+   12. PRODUCT SEARCH
+========================= */
+
+function initializeProductSearch() {
+    const searchInput = $("#productSearch");
+    const searchButton = $("#searchButton");
+
+    if (!searchInput) return;
 
     function performSearch() {
         const search = searchInput.value.trim();
 
+        loadProducts(
+            search,
+            state.activeCategory
+        );
+
         recordSearch(search);
-
-        loadProducts(search, state.activeCategory);
     }
 
-    if (searchButton) {
-        searchButton.addEventListener("click", performSearch);
-    }
+    searchInput.addEventListener("input", () => {
+        window.clearTimeout(state.searchTimer);
+
+        state.searchTimer = window.setTimeout(() => {
+            performSearch();
+        }, 400);
+    });
 
     searchInput.addEventListener("keydown", event => {
         if (event.key === "Enter") {
-            event.preventDefault();
+            window.clearTimeout(state.searchTimer);
             performSearch();
         }
     });
 
-    searchInput.addEventListener("input", () => {
-        window.clearTimeout(searchTimeout);
+    if (searchButton) {
+        searchButton.addEventListener("click", () => {
+            window.clearTimeout(state.searchTimer);
+            performSearch();
+        });
+    }
+}
 
-        searchTimeout = window.setTimeout(() => {
-            const search = searchInput.value.trim();
 
-            loadProducts(search, state.activeCategory);
-        }, 450);
+/* =========================
+   13. CATEGORY FILTERS
+========================= */
+
+function updateActiveFilter(category) {
+    $$(".filter-buttons [data-category]").forEach(button => {
+        const buttonCategory =
+            button.dataset.category || "";
+
+        const active =
+            buttonCategory.toLowerCase() ===
+            category.toLowerCase();
+
+        button.classList.toggle("active", active);
     });
 }
 
-/* ==========================================================
-   DEMAND SEARCH
-========================================================== */
 
-async function recordSearch(search) {
-    if (!search || search.length < 2) {
-        return;
-    }
+function initializeCategoryFilters() {
+    const filters = $$(".filter-buttons [data-category]");
 
-    if (search === lastRecordedSearch) {
-        return;
-    }
-
-    lastRecordedSearch = search;
-
-    try {
-        await apiRequest(API.demandSearch, {
-            method: "POST",
-            body: JSON.stringify({
-                search: search,
-                keyword: search
-            })
-        });
-    } catch (error) {
-        console.warn(
-            "Search tracking unavailable:",
-            error.message
-        );
-    }
-}
-
-/* ==========================================================
-   CATEGORY FILTERS
-========================================================== */
-
-function initializeCategories() {
-    const filterButtons = document.querySelectorAll(
-        ".filter-buttons [data-category]"
-    );
-
-    filterButtons.forEach(button => {
+    filters.forEach(button => {
         button.addEventListener("click", () => {
-            const category = button.dataset.category || "All";
+            const category =
+                button.dataset.category || "";
 
-            filterButtons.forEach(item => {
-                item.classList.remove("active");
-            });
+            updateActiveFilter(category);
 
-            button.classList.add("active");
-
-            const searchInput =
-                document.getElementById("productSearch");
-
-            const search = searchInput
-                ? searchInput.value.trim()
-                : "";
-
-            loadProducts(search, category);
-        });
-    });
-
-    const categoryCards = document.querySelectorAll(
-        ".category-card[data-category]"
-    );
-
-    categoryCards.forEach(card => {
-        card.addEventListener("click", () => {
-            const category = card.dataset.category || "All";
-
-            const searchInput =
-                document.getElementById("productSearch");
+            const searchInput = $("#productSearch");
 
             if (searchInput) {
                 searchInput.value = "";
             }
 
-            const target = document.getElementById("products");
+            loadProducts("", category);
+        });
+    });
+}
 
-            if (target) {
-                target.scrollIntoView({
+
+/* =========================
+   14. CATEGORY IMAGE CARDS
+========================= */
+
+function initializeCategoryCards() {
+    $$(".category-card[data-category]").forEach(card => {
+        card.addEventListener("click", () => {
+            const category =
+                card.dataset.category || "";
+
+            const searchInput = $("#productSearch");
+
+            if (searchInput) {
+                searchInput.value = "";
+            }
+
+            updateActiveFilter(category);
+
+            loadProducts("", category);
+
+            const productSection = $("#products");
+
+            if (productSection) {
+                productSection.scrollIntoView({
                     behavior: "smooth",
                     block: "start"
                 });
             }
-
-            const matchingButton = Array.from(filterButtons)
-                .find(button => button.dataset.category === category);
-
-            if (matchingButton) {
-                matchingButton.click();
-            } else {
-                loadProducts("", category);
-            }
         });
     });
 }
 
-/* ==========================================================
-   ADD TO CART
-========================================================== */
+
+/* =========================
+   15. DEMAND SEARCH TRACKING
+========================= */
+
+async function recordSearch(search) {
+    const term = String(search || "").trim();
+
+    if (term.length < 2) {
+        return;
+    }
+
+    window.clearTimeout(state.demandTimer);
+
+    state.demandTimer = window.setTimeout(async () => {
+        await apiRequest(API.demandSearch, {
+            method: "POST",
+            body: {
+                search: term,
+                query: term
+            }
+        });
+    }, 700);
+}
+
+
+/* =========================
+   16. ADD TO CART
+========================= */
 
 async function addToCart(productId, quantity = 1) {
     const id = Number(productId);
+    const amount = Number(quantity);
 
-    if (!Number.isInteger(id) || id <= 0) {
-        showMessage("Invalid product.", "danger");
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        showMessage("Invalid product.", "error");
         return;
     }
 
-    try {
-        const data = await apiRequest(API.cart, {
-            method: "POST",
-            body: JSON.stringify({
-                product_id: id,
-                quantity: quantity
-            })
-        });
+    if (!Number.isSafeInteger(amount) || amount < 1) {
+        showMessage("Invalid quantity.", "error");
+        return;
+    }
 
-        if (data.unauthorized) {
-            showMessage("Please log in to add products to your cart.", "warning");
-            window.location.href = API.login;
-            return;
+    const data = await apiRequest(API.cart, {
+        method: "POST",
+        body: {
+            product_id: id,
+            quantity: amount
         }
+    });
 
+    if (data.unauthorized) {
         showMessage(
-            data.message || "Product added to cart successfully."
+            "Please log in to add products to your cart.",
+            "error"
         );
 
-        await updateCartCount();
+        window.setTimeout(() => {
+            window.location.href = API.login;
+        }, 1200);
 
-    } catch (error) {
-        console.error("Add to cart error:", error);
-
-        showMessage(error.message, "danger");
-    }
-}
-
-/* ==========================================================
-   CART COUNT
-========================================================== */
-
-async function updateCartCount() {
-    try {
-        const data = await apiRequest(API.cart);
-
-        // Guests can browse without a login warning.
-        if (data.unauthorized) {
-            document.querySelectorAll(
-                ".cart-count, #cartCount"
-            ).forEach(element => {
-                element.textContent = "0";
-            });
-
-            return;
-        }
-
-        // Support common cart response shapes until the
-        // exact backend response is confirmed.
-        const items = Array.isArray(data.items)
-            ? data.items
-            : Array.isArray(data.cart)
-                ? data.cart
-                : Array.isArray(data.data?.items)
-                    ? data.data.items
-                    : [];
-
-        const count = items.reduce((total, item) => {
-            const quantity = Number(item.quantity || 0);
-
-            return total + (
-                Number.isFinite(quantity) && quantity > 0
-                    ? quantity
-                    : 0
-            );
-        }, 0);
-
-        document.querySelectorAll(
-            ".cart-count, #cartCount"
-        ).forEach(element => {
-            element.textContent = String(count);
-        });
-
-    } catch (error) {
-        console.warn("Cart count unavailable:", error.message);
-    }
-}
-
-/* ==========================================================
-   MARKET RATE ROW
-========================================================== */
-
-function createMarketRateRow(rate) {
-    const commodity = escapeHtml(rate.commodity || "N/A");
-    const market = escapeHtml(rate.market || "N/A");
-    const district = escapeHtml(rate.district || "N/A");
-    const stateName = escapeHtml(rate.state || "N/A");
-
-    return `
-        <tr>
-            <td>${commodity}</td>
-            <td>${market}</td>
-            <td>${district}</td>
-            <td>${stateName}</td>
-            <td>${formatPriceOrNA(rate.min_price)}</td>
-            <td>${formatPriceOrNA(rate.max_price)}</td>
-            <td>${formatPriceOrNA(rate.modal_price)}</td>
-            <td>${escapeHtml(formatDate(rate.arrival_date))}</td>
-        </tr>
-    `;
-}
-
-/* ==========================================================
-   LOAD MARKET RATES
-========================================================== */
-
-async function loadMarketPrices() {
-    const tbody = document.getElementById("marketRatesBody");
-
-    if (!tbody) {
         return;
     }
 
-    const requestId = ++state.marketRequestId;
-
-    try {
-        const data = await apiRequest(
-            `${API.marketRates}?limit=50`
+    if (data.success === false) {
+        showMessage(
+            data.message || "Unable to add product to cart.",
+            "error"
         );
 
-        if (requestId !== state.marketRequestId) {
-            return;
-        }
-
-        const prices = Array.isArray(data.prices)
-            ? data.prices
-            : [];
-
-        state.marketRates = prices;
-
-        if (prices.length === 0) {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="8" class="empty-state">
-                        No market rates are currently available.
-                    </td>
-                </tr>
-            `;
-
-            return;
-        }
-
-        tbody.innerHTML = prices
-            .map(createMarketRateRow)
-            .join("");
-
-    } catch (error) {
-        if (requestId !== state.marketRequestId) {
-            return;
-        }
-
-        console.error("Market rates error:", error);
-
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="8" class="empty-state">
-                    Unable to load market rates.
-                </td>
-            </tr>
-        `;
-    }
-}
-
-/* ==========================================================
-   MOBILE NAVIGATION
-========================================================== */
-
-function initializeNavigation() {
-    const toggle = document.getElementById("menuToggle");
-    const navigation = document.getElementById("mainNavigation");
-
-    if (!toggle || !navigation) {
         return;
     }
 
-    toggle.addEventListener("click", () => {
-        const isOpen = navigation.classList.toggle("open");
+    showMessage(
+        data.message || "Product added to cart successfully.",
+        "success"
+    );
 
-        toggle.setAttribute(
-            "aria-expanded",
-            String(isOpen)
-        );
-    });
-
-    navigation.querySelectorAll("a").forEach(link => {
-        link.addEventListener("click", () => {
-            navigation.classList.remove("open");
-
-            toggle.setAttribute("aria-expanded", "false");
-        });
-    });
-
-    document.addEventListener("click", event => {
-        if (
-            !navigation.contains(event.target) &&
-            !toggle.contains(event.target)
-        ) {
-            navigation.classList.remove("open");
-
-            toggle.setAttribute("aria-expanded", "false");
-        }
-    });
+    await updateCartCount();
 }
 
-/* ==========================================================
-   FOOTER YEAR
-========================================================== */
 
-function initializeFooterYear() {
-    const yearElement = document.getElementById("currentYear");
-
-    if (yearElement) {
-        yearElement.textContent = String(
-            new Date().getFullYear()
-        );
-    }
-}
-
-/* ==========================================================
-   EVENT DELEGATION
-========================================================== */
+/* =========================
+   17. CART BUTTON EVENTS
+========================= */
 
 function initializeProductEvents() {
-    const grid = document.getElementById("productGrid");
+    const grid = $("#productGrid");
 
-    if (!grid) {
-        return;
-    }
+    if (!grid) return;
 
     grid.addEventListener("click", event => {
         const button = event.target.closest(".add-cart-button");
 
-        if (button) {
-            addToCart(button.dataset.productId);
+        if (!button || button.disabled) {
             return;
         }
 
-        if (event.target.closest("#retryProducts")) {
-            loadProducts();
+        const productId = button.dataset.productId;
+
+        if (!productId) {
+            return;
         }
+
+        button.disabled = true;
+        button.textContent = "Adding...";
+
+        addToCart(productId)
+            .finally(() => {
+                button.disabled = false;
+
+                if (document.body.contains(button)) {
+                    button.textContent = "🛒 Add to Cart";
+                }
+            });
     });
 }
 
-/* ==========================================================
-   INITIALIZATION
-========================================================== */
+
+/* =========================
+   18. UPDATE CART COUNT
+========================= */
+
+async function updateCartCount() {
+    const data = await apiRequest(API.cart);
+
+    if (data.unauthorized || data.success === false) {
+        return;
+    }
+
+    const items =
+        data.items ||
+        data.cart ||
+        data.data?.items ||
+        [];
+
+    let count = 0;
+
+    if (Array.isArray(items)) {
+        count = items.reduce((total, item) => {
+            return total + Number(item.quantity || 1);
+        }, 0);
+    } else if (typeof data.count === "number") {
+        count = data.count;
+    }
+
+    const cartElements = $$("[data-cart-count]");
+
+    cartElements.forEach(element => {
+        element.textContent = String(count);
+    });
+}
+
+
+/* =========================
+   19. MARKET RATE LOADING
+========================= */
+
+function showMarketLoading() {
+    const tbody = $("#marketRatesBody");
+
+    if (!tbody) return;
+
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="8" class="empty-state">
+                Loading market information...
+            </td>
+        </tr>
+    `;
+}
+
+
+function renderMarketRates(rates) {
+    const tbody = $("#marketRatesBody");
+
+    if (!tbody) return;
+
+    if (!Array.isArray(rates) || rates.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="empty-state">
+                    No market information available.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    tbody.innerHTML = rates.map(rate => `
+        <tr>
+            <td>${escapeHtml(rate.commodity || "N/A")}</td>
+            <td>${escapeHtml(rate.market || "N/A")}</td>
+            <td>${escapeHtml(rate.district || "N/A")}</td>
+            <td>${escapeHtml(rate.state || "N/A")}</td>
+
+            <td>${formatPriceOrNA(rate.min_price)}</td>
+            <td>${formatPriceOrNA(rate.max_price)}</td>
+
+            <td>
+                <strong>
+                    ${formatPriceOrNA(rate.modal_price)}
+                </strong>
+            </td>
+
+            <td>${formatDate(rate.arrival_date)}</td>
+        </tr>
+    `).join("");
+}
+
+
+async function loadMarketPrices() {
+    const tbody = $("#marketRatesBody");
+
+    if (!tbody) return;
+
+    const requestId = ++state.marketRequestId;
+
+    showMarketLoading();
+
+    const data = await apiRequest(
+        `${API.marketRates}?limit=50`
+    );
+
+    if (requestId !== state.marketRequestId) {
+        return;
+    }
+
+    if (data.unauthorized || data.networkError) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="empty-state">
+                    Unable to load market information.
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    if (data.success === false) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="empty-state">
+                    ${escapeHtml(data.message || "Market information unavailable.")}
+                </td>
+            </tr>
+        `;
+
+        return;
+    }
+
+    const rates =
+        data.prices ||
+        data.market_rates ||
+        data.rates ||
+        data.data?.prices ||
+        [];
+
+    if (!Array.isArray(rates)) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="empty-state">
+                    Unexpected market information response.
+                </td>
+            </tr>
+        `;
+
+        console.error("Unexpected market API response:", data);
+        return;
+    }
+
+    state.marketRates = rates;
+
+    renderMarketRates(rates);
+}
+
+
+/* =========================
+   20. FOOTER YEAR
+========================= */
+
+function initializeFooterYear() {
+    const footerYear = $(".footer-year");
+
+    if (footerYear) {
+        footerYear.textContent =
+            String(new Date().getFullYear());
+    }
+}
+
+
+/* =========================
+   21. INITIALIZE APPLICATION
+========================= */
 
 function initializeTraceroot() {
+    console.log("TraceRoot frontend initialized.");
+
     initializeNavigation();
-    initializeSearch();
-    initializeCategories();
+
+    initializeProductSearch();
+
+    initializeCategoryFilters();
+
+    initializeCategoryCards();
+
     initializeProductEvents();
+
     initializeFooterYear();
 
     loadProducts();
+
     loadMarketPrices();
+
     updateCartCount();
 }
 
-/* ==========================================================
-   GLOBAL FUNCTIONS
-========================================================== */
+
+/* =========================
+   22. PUBLIC FUNCTIONS
+========================= */
 
 window.loadProducts = loadProducts;
+
 window.loadMarketPrices = loadMarketPrices;
+
 window.addToCart = addToCart;
+
 window.updateCartCount = updateCartCount;
 
-/* ==========================================================
-   START APPLICATION
-========================================================== */
+window.showMessage = showMessage;
+
+
+/* =========================
+   23. START APPLICATION
+========================= */
 
 if (document.readyState === "loading") {
     document.addEventListener(

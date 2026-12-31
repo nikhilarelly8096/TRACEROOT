@@ -1,621 +1,759 @@
 
-
-
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Traceroot | Fresh Agriculture Marketplace</title>
+    <title>TraceRoot | Fresh Agriculture Marketplace</title>
 
-    <meta name="description"
-          content="Traceroot connects farmers and customers through a digital agriculture marketplace with crop tracking and live market prices.">
+    <meta name="description" content="TraceRoot connects farmers directly with customers. Explore fresh agricultural products, crop categories and Telangana market prices.">
+    <meta name="keywords" content="TraceRoot, agriculture marketplace, farmers, fresh vegetables, fruits, Telangana market rates">
+    <meta name="author" content="TraceRoot">
 
-    <meta name="keywords"
-          content="Traceroot, agriculture marketplace, farmers, fresh products, crop prices, Telangana market rates">
+    <meta name="theme-color" content="#176b3a">
 
-    <meta name="author" content="Traceroot">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 
-    <meta name="theme-color" content="#218838">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-
-    <link rel="icon"
-          href="{{ url_for('static', filename='favicon.ico') }}"
-          type="image/x-icon">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 </head>
 
 <body>
 
-<!-- ================= HEADER ================= -->
+<!-- =========================
+     HEADER
+========================= -->
 
 <header class="header" id="top">
-
     <div class="container header-container">
 
-        <a href="{{ url_for('index') }}" class="logo">
+        <a href="{{ url_for('index') }}" class="logo" aria-label="TraceRoot home">
             <span class="logo-icon">🌱</span>
-            <span>TraceRoot</span>
+            <span class="logo-text">Trace<span>Root</span></span>
         </a>
 
         <button
-            type="button"
             class="menu-toggle"
             id="menuToggle"
+            type="button"
             aria-label="Toggle navigation"
             aria-expanded="false"
             aria-controls="mainNavigation">
-            ☰
+            <span></span>
+            <span></span>
+            <span></span>
         </button>
 
         <nav class="navigation" id="mainNavigation">
 
-            <a href="{{ url_for('index') }}">Home</a>
-
-            <a href="#products">Products</a>
-
-            <a href="{{ url_for('crops_page') }}">Crop Rates</a>
-
-            <a href="#market-rates">Market Rates</a>
-
-            <a href="#about">About</a>
+            <a href="{{ url_for('index') }}" class="nav-link active">Home</a>
+            <a href="{{ url_for('crops_page') }}" class="nav-link">Explore Crops</a>
+            <a href="#products" class="nav-link">Products</a>
+            <a href="#market-rates" class="nav-link">Market Rates</a>
+            <a href="#about" class="nav-link">About</a>
 
             {% if session.get('user_id') %}
 
                 {% if session.get('role') == 'admin' %}
-                    <a href="{{ url_for('admin_dashboard') }}">
-                        Dashboard
-                    </a>
+                    <a href="{{ url_for('admin_dashboard') }}" class="nav-link">Admin Dashboard</a>
 
                 {% elif session.get('role') == 'farmer' %}
-                    <a href="{{ url_for('farmer_dashboard') }}">
-                        Dashboard
-                    </a>
+                    <a href="{{ url_for('farmer_dashboard') }}" class="nav-link">Farmer Dashboard</a>
 
-                {% else %}
-                    <a href="{{ url_for('customer_dashboard') }}">
-                        Dashboard
-                    </a>
+                {% elif session.get('role') == 'customer' %}
+                    <a href="{{ url_for('customer_dashboard') }}" class="nav-link">My Dashboard</a>
                 {% endif %}
 
-                <a href="{{ url_for('logout') }}" class="btn btn-outline">
-                    Logout
-                </a>
+                <a href="{{ url_for('logout') }}" class="btn btn-outline nav-auth-btn">Logout</a>
 
             {% else %}
 
-                <a href="{{ url_for('login') }}">Login</a>
-
-                <a href="{{ url_for('register') }}"
-                   class="btn btn-primary">
-                    Register
-                </a>
-
-                <a href="{{ url_for('farmer_register') }}"
-                   class="btn btn-secondary">
-                    Join as Farmer
-                </a>
+                <a href="{{ url_for('login') }}" class="nav-link">Login</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary nav-auth-btn">Get Started</a>
 
             {% endif %}
 
         </nav>
-
     </div>
-
 </header>
 
 
 <main>
 
-    <!-- ================= HERO ================= -->
+<!-- =========================
+     HERO SECTION
+========================= -->
 
-    <section class="hero">
+<section class="hero">
+    <div class="container hero-container">
 
-        <div class="container hero-container">
+        <div class="hero-content">
 
-            <div class="hero-content">
-
-                <span class="hero-label">
-                    🌾 Smart Agriculture Marketplace
-                </span>
-
-                <h1>
-                    Connecting Farmers
-                    <span>Directly to Customers</span>
-                </h1>
-
-                <p>
-                    Discover fresh agricultural products, explore
-                    market prices, and connect with farmers through
-                    one simple digital platform.
-                </p>
-
-                <div class="hero-buttons">
-
-                    <a href="#products" class="btn btn-primary">
-                        Explore Products →
-                    </a>
-
-                    <a href="{{ url_for('crops_page') }}"
-                       class="btn btn-outline">
-                        View Crop Rates
-                    </a>
-
-                </div>
-
-                <div class="hero-highlights">
-
-                    <div>
-                        <strong>Fresh</strong>
-                        <span>Farm Products</span>
-                    </div>
-
-                    <div>
-                        <strong>Live</strong>
-                        <span>Market Information</span>
-                    </div>
-
-                    <div>
-                        <strong>Direct</strong>
-                        <span>Farmer Connection</span>
-                    </div>
-
-                </div>
-
+            <div class="hero-label">
+                <span>🌿</span>
+                <span>Growing a Better Agricultural Future</span>
             </div>
 
-            <div class="hero-image">
+            <h1>
+                Fresh From Farms.
+                <span>Directly To You.</span>
+            </h1>
 
-                <img
-                    src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1000&auto=format&fit=crop"
-                    alt="Green agricultural farmland"
-                    loading="eager">
+            <p>
+                TraceRoot connects farmers and customers through a smarter
+                agriculture marketplace. Discover fresh produce, explore
+                crops and track market prices in one place.
+            </p>
 
-            </div>
+            <div class="hero-buttons">
 
-        </div>
+                <a href="#products" class="btn btn-primary">
+                    Explore Products
+                    <span>→</span>
+                </a>
 
-    </section>
-
-
-    <!-- ================= CATEGORIES ================= -->
-
-    <section class="section categories-section" id="categories">
-
-        <div class="container">
-
-            <div class="section-heading">
-
-                <span class="section-label">Explore Agriculture</span>
-
-                <h2>Browse Categories</h2>
-
-                <p>
-                    Explore fresh products from different agricultural
-                    categories.
-                </p>
-
-            </div>
-
-            <div class="category-grid">
-
-                <button type="button"
-                        class="category-card"
-                        data-category="Fruits">
-
-                    <span class="category-icon">🍎</span>
-
-                    <h3>Fruits</h3>
-
-                    <p>Fresh seasonal fruits</p>
-
-                </button>
-
-                <button type="button"
-                        class="category-card"
-                        data-category="Vegetables">
-
-                    <span class="category-icon">🥕</span>
-
-                    <h3>Vegetables</h3>
-
-                    <p>Fresh farm vegetables</p>
-
-                </button>
-
-                <button type="button"
-                        class="category-card"
-                        data-category="Leafy Greens">
-
-                    <span class="category-icon">🥬</span>
-
-                    <h3>Leafy Greens</h3>
-
-                    <p>Fresh green vegetables</p>
-
-                </button>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- ================= PRODUCTS ================= -->
-
-    <section class="section products-section" id="products">
-
-        <div class="container">
-
-            <div class="section-heading">
-
-                <span class="section-label">Our Marketplace</span>
-
-                <h2>Fresh Agricultural Products</h2>
-
-                <p>
-                    Find available products and connect with farmers.
-                </p>
-
-            </div>
-
-            <div class="product-toolbar">
-
-                <div class="search-box">
-
-                    <input
-                        type="search"
-                        id="productSearch"
-                        placeholder="Search products..."
-                        aria-label="Search products">
-
-                    <button
-                        type="button"
-                        id="searchButton"
-                        class="btn btn-primary">
-                        Search
-                    </button>
-
-                </div>
-
-            </div>
-
-            <div class="filter-buttons">
-
-                <button type="button"
-                        class="active"
-                        data-category="All">
-                    All Products
-                </button>
-
-                <button type="button"
-                        data-category="Fruits">
-                    Fruits
-                </button>
-
-                <button type="button"
-                        data-category="Vegetables">
-                    Vegetables
-                </button>
-
-                <button type="button"
-                        data-category="Leafy Greens">
-                    Leafy Greens
-                </button>
-
-            </div>
-
-            <div
-                id="productGrid"
-                class="product-grid"
-                aria-live="polite">
-
-                <div class="loading">
-                    Loading Traceroot products...
-                </div>
-
-            </div>
-
-            <div class="section-footer">
-
-                <a href="{{ url_for('crops_page') }}"
-                   class="btn btn-outline">
-                    Explore Crop Information →
+                <a href="{{ url_for('crops_page') }}" class="btn btn-outline">
+                    Explore Crops
                 </a>
 
             </div>
 
-        </div>
+            <div class="hero-highlights">
 
-    </section>
+                <div class="hero-highlight">
+                    <strong>Direct</strong>
+                    <span>Farmer Connection</span>
+                </div>
 
+                <div class="hero-highlight">
+                    <strong>Live</strong>
+                    <span>Market Information</span>
+                </div>
 
-    <!-- ================= MARKET RATES ================= -->
-
-    <section class="section market-section" id="market-rates">
-
-        <div class="container">
-
-            <div class="section-heading">
-
-                <span class="section-label">Market Information</span>
-
-                <h2>Latest Agricultural Market Rates</h2>
-
-                <p>
-                    Explore available market prices and arrival dates
-                    from agricultural markets.
-                </p>
+                <div class="hero-highlight">
+                    <strong>Fresh</strong>
+                    <span>Agricultural Products</span>
+                </div>
 
             </div>
 
-            <div class="market-table-wrapper">
+        </div>
 
-                <table class="market-table">
+        <div class="hero-image">
+            <img
+                src="https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=85"
+                alt="Green agricultural farm landscape"
+                fetchpriority="high">
 
-                    <thead>
-                        <tr>
-                            <th>Commodity</th>
-                            <th>Market</th>
-                            <th>District</th>
-                            <th>State</th>
-                            <th>Min Price</th>
-                            <th>Max Price</th>
-                            <th>Modal Price</th>
-                            <th>Arrival Date</th>
-                        </tr>
-                    </thead>
+            <div class="hero-image-card">
+                <span class="hero-image-icon">🌾</span>
+                <div>
+                    <strong>Support Local Farmers</strong>
+                    <p>Building a connected farming community</p>
+                </div>
+            </div>
+        </div>
 
-                    <tbody id="marketRatesBody">
+    </div>
+</section>
 
-                        {% if market_rates %}
 
-                            {% for product_id, rate in market_rates.items() %}
+<!-- =========================
+     TRUST / STATS SECTION
+========================= -->
 
-                                <tr>
+<section class="stats-section">
+    <div class="container stats-grid">
 
-                                    <td>
-                                        {{ rate.commodity or 'N/A' }}
-                                    </td>
+        <div class="stat-card">
+            <span class="stat-icon">🌱</span>
+            <div>
+                <h3>Farm Direct</h3>
+                <p>Farmer-to-customer marketplace</p>
+            </div>
+        </div>
 
-                                    <td>
-                                        {{ rate.market or 'N/A' }}
-                                    </td>
+        <div class="stat-card">
+            <span class="stat-icon">📊</span>
+            <div>
+                <h3>Market Updates</h3>
+                <p>Agricultural price information</p>
+            </div>
+        </div>
 
-                                    <td>
-                                        {{ rate.district or 'N/A' }}
-                                    </td>
+        <div class="stat-card">
+            <span class="stat-icon">🥬</span>
+            <div>
+                <h3>Fresh Produce</h3>
+                <p>Discover agricultural products</p>
+            </div>
+        </div>
 
-                                    <td>
-                                        {{ rate.state or 'N/A' }}
-                                    </td>
+        <div class="stat-card">
+            <span class="stat-icon">🤝</span>
+            <div>
+                <h3>Direct Connection</h3>
+                <p>Connecting farming communities</p>
+            </div>
+        </div>
 
-                                    <td>
-                                        {% if rate.min_price is not none %}
-                                            ₹{{ rate.min_price }}
-                                        {% else %}
-                                            N/A
-                                        {% endif %}
-                                    </td>
+    </div>
+</section>
 
-                                    <td>
-                                        {% if rate.max_price is not none %}
-                                            ₹{{ rate.max_price }}
-                                        {% else %}
-                                            N/A
-                                        {% endif %}
-                                    </td>
 
-                                    <td>
-                                        {% if rate.modal_price is not none %}
-                                            ₹{{ rate.modal_price }}
-                                        {% else %}
-                                            N/A
-                                        {% endif %}
-                                    </td>
+<!-- =========================
+     CATEGORY SECTION
+========================= -->
 
-                                    <td>
-                                        {{ rate.arrival_date or 'N/A' }}
-                                    </td>
+<section class="section categories-section" id="categories">
 
-                                </tr>
+    <div class="container">
 
-                            {% endfor %}
+        <div class="section-heading">
+            <span class="section-label">EXPLORE OUR CATEGORIES</span>
+            <h2>Explore Fresh <span>Categories</span></h2>
+            <p>
+                Discover different types of fresh agricultural products
+                available through the TraceRoot marketplace.
+            </p>
+        </div>
 
-                        {% else %}
+        <div class="category-grid">
+
+            <button class="category-card" type="button" data-category="Fruits">
+
+                <div class="category-image">
+                    <img
+                        src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=85"
+                        alt="Fresh fruits"
+                        loading="lazy">
+                </div>
+
+                <div class="category-content">
+                    <span class="category-number">01</span>
+                    <h3>Fresh Fruits</h3>
+                    <p>Explore naturally fresh seasonal fruits.</p>
+                    <span class="category-arrow">Explore →</span>
+                </div>
+
+            </button>
+
+
+            <button class="category-card" type="button" data-category="Vegetables">
+
+                <div class="category-image">
+                    <img
+                        src="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=900&q=85"
+                        alt="Fresh vegetables"
+                        loading="lazy">
+                </div>
+
+                <div class="category-content">
+                    <span class="category-number">02</span>
+                    <h3>Vegetables</h3>
+                    <p>Find fresh vegetables from local farms.</p>
+                    <span class="category-arrow">Explore →</span>
+                </div>
+
+            </button>
+
+
+            <button class="category-card" type="button" data-category="Leafy Greens">
+
+                <div class="category-image">
+                    <img
+                        src="https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&w=900&q=85"
+                        alt="Fresh leafy greens"
+                        loading="lazy">
+                </div>
+
+                <div class="category-content">
+                    <span class="category-number">03</span>
+                    <h3>Leafy Greens</h3>
+                    <p>Discover fresh green leafy produce.</p>
+                    <span class="category-arrow">Explore →</span>
+                </div>
+
+            </button>
+
+
+            <button class="category-card" type="button" data-category="Cauliflower">
+
+                <div class="category-image">
+                    <img
+                        src="https://images.unsplash.com/photo-1568584711075-3d021a7c3fda?auto=format&fit=crop&w=900&q=85"
+                        alt="Fresh cauliflower"
+                        loading="lazy">
+                </div>
+
+                <div class="category-content">
+                    <span class="category-number">04</span>
+                    <h3>Cauliflower</h3>
+                    <p>Browse fresh cauliflower produce.</p>
+                    <span class="category-arrow">Explore →</span>
+                </div>
+
+            </button>
+
+
+            <button class="category-card" type="button" data-category="Green Chilli">
+
+                <div class="category-image">
+                    <img
+                        src="https://images.unsplash.com/photo-1588252303782-cb80119abd6d?auto=format&fit=crop&w=900&q=85"
+                        alt="Fresh green chillies"
+                        loading="lazy">
+                </div>
+
+                <div class="category-content">
+                    <span class="category-number">05</span>
+                    <h3>Green Chilli</h3>
+                    <p>Explore fresh green chilli produce.</p>
+                    <span class="category-arrow">Explore →</span>
+                </div>
+
+            </button>
+
+        </div>
+
+    </div>
+</section>
+
+
+<!-- =========================
+     PRODUCTS SECTION
+========================= -->
+
+<section class="section products-section" id="products">
+
+    <div class="container">
+
+        <div class="section-heading">
+            <span class="section-label">TRACE ROOT MARKETPLACE</span>
+            <h2>Fresh Products <span>From Farmers</span></h2>
+            <p>
+                Browse available agricultural products and discover
+                produce offered by farmers.
+            </p>
+        </div>
+
+
+        <div class="product-toolbar">
+
+            <div class="search-box">
+
+                <span class="search-icon">🔍</span>
+
+                <input
+                    type="search"
+                    id="productSearch"
+                    placeholder="Search fruits, vegetables or products..."
+                    aria-label="Search products">
+
+                <button type="button" id="searchButton" class="btn btn-primary">
+                    Search
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <div class="filter-buttons">
+
+            <button class="filter-btn active" type="button" data-category="">
+                All Products
+            </button>
+
+            <button class="filter-btn" type="button" data-category="Fruits">
+                Fruits
+            </button>
+
+            <button class="filter-btn" type="button" data-category="Vegetables">
+                Vegetables
+            </button>
+
+            <button class="filter-btn" type="button" data-category="Leafy Greens">
+                Leafy Greens
+            </button>
+
+            <button class="filter-btn" type="button" data-category="Cauliflower">
+                Cauliflower
+            </button>
+
+            <button class="filter-btn" type="button" data-category="Green Chilli">
+                Green Chilli
+            </button>
+
+        </div>
+
+
+        <div id="productGrid" class="product-grid">
+
+            <div class="loading-state">
+                <span class="loading-spinner"></span>
+                <p>Loading fresh products...</p>
+            </div>
+
+        </div>
+
+
+        <div class="section-footer">
+            <a href="{{ url_for('crops_page') }}" class="btn btn-outline">
+                View All Crops →
+            </a>
+        </div>
+
+    </div>
+</section>
+
+
+<!-- =========================
+     MARKET RATES SECTION
+========================= -->
+
+<section class="section market-section" id="market-rates">
+
+    <div class="container">
+
+        <div class="section-heading">
+            <span class="section-label">AGRICULTURAL MARKET INFORMATION</span>
+            <h2>Telangana <span>Market Rates</span></h2>
+            <p>
+                Explore agricultural commodity prices and market information
+                from Telangana markets.
+            </p>
+        </div>
+
+
+        <div class="market-info-bar">
+            <div>
+                <span class="market-status-dot"></span>
+                <strong>Market Information</strong>
+            </div>
+
+            <span>Prices shown in ₹ per quintal where applicable</span>
+        </div>
+
+
+        <div class="market-table-wrapper">
+
+            <table class="market-table">
+
+                <thead>
+                    <tr>
+                        <th>Commodity</th>
+                        <th>Market</th>
+                        <th>District</th>
+                        <th>State</th>
+                        <th>Min Price</th>
+                        <th>Max Price</th>
+                        <th>Modal Price</th>
+                        <th>Arrival Date</th>
+                    </tr>
+                </thead>
+
+                <tbody id="marketRatesBody">
+
+                    {% if market_rates is defined and market_rates %}
+
+                        {% for rate in market_rates %}
 
                             <tr>
-                                <td colspan="8" class="empty-state">
-                                    Market rates are currently unavailable.
+                                <td>{{ rate.commodity }}</td>
+                                <td>{{ rate.market }}</td>
+                                <td>{{ rate.district }}</td>
+                                <td>{{ rate.state }}</td>
+
+                                <td>
+                                    ₹{{ rate.min_price }}
                                 </td>
+
+                                <td>
+                                    ₹{{ rate.max_price }}
+                                </td>
+
+                                <td>
+                                    <strong>₹{{ rate.modal_price }}</strong>
+                                </td>
+
+                                <td>{{ rate.arrival_date }}</td>
                             </tr>
 
-                        {% endif %}
+                        {% endfor %}
 
-                    </tbody>
+                    {% else %}
 
-                </table>
+                        <tr>
+                            <td colspan="8" class="empty-state">
+                                Market information is loading...
+                            </td>
+                        </tr>
 
-            </div>
+                    {% endif %}
 
-            <div class="section-footer">
+                </tbody>
 
-                <a href="{{ url_for('crops_page') }}"
-                   class="btn btn-primary">
-                    View All Crop Rates →
-                </a>
+            </table>
 
+        </div>
+
+        <p class="market-disclaimer">
+            Market prices are provided for informational purposes.
+            Actual prices may vary by market and date.
+        </p>
+
+    </div>
+</section>
+
+
+<!-- =========================
+     FEATURES SECTION
+========================= -->
+
+<section class="section features-section" id="features">
+
+    <div class="container">
+
+        <div class="section-heading">
+            <span class="section-label">WHY TRACEROOT?</span>
+            <h2>A Smarter Way to <span>Connect Agriculture</span></h2>
+            <p>
+                Technology that helps connect farmers, customers
+                and agricultural market information.
+            </p>
+        </div>
+
+
+        <div class="features-grid">
+
+            <article class="feature-card">
+
+                <div class="feature-icon">🤝</div>
+
+                <h3>Direct Farmer Sales</h3>
+
+                <p>
+                    Connect farmers with customers through a
+                    centralized agriculture marketplace.
+                </p>
+
+            </article>
+
+
+            <article class="feature-card">
+
+                <div class="feature-icon">📈</div>
+
+                <h3>Market Price Tracking</h3>
+
+                <p>
+                    Access agricultural market-rate information
+                    to understand commodity prices.
+                </p>
+
+            </article>
+
+
+            <article class="feature-card">
+
+                <div class="feature-icon">🌾</div>
+
+                <h3>Crop-Specific Tracking</h3>
+
+                <p>
+                    Explore agricultural products through
+                    organized crop categories.
+                </p>
+
+            </article>
+
+
+            <article class="feature-card">
+
+                <div class="feature-icon">📦</div>
+
+                <h3>Product Management</h3>
+
+                <p>
+                    Farmers can manage their listed products
+                    and available stock through their dashboard.
+                </p>
+
+            </article>
+
+
+            <article class="feature-card">
+
+                <div class="feature-icon">🔎</div>
+
+                <h3>Demand and Supply</h3>
+
+                <p>
+                    Search agricultural products and support
+                    better connections between demand and supply.
+                </p>
+
+            </article>
+
+
+            <article class="feature-card">
+
+                <div class="feature-icon">🔐</div>
+
+                <h3>Role-Based Accounts</h3>
+
+                <p>
+                    Dedicated access for farmers, customers
+                    and administrators.
+                </p>
+
+            </article>
+
+        </div>
+
+    </div>
+</section>
+
+
+<!-- =========================
+     ABOUT SECTION
+========================= -->
+
+<section class="section about-section" id="about">
+
+    <div class="container about-container">
+
+        <div class="about-image">
+
+            <img
+                src="https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?auto=format&fit=crop&w=1200&q=85"
+                alt="Agricultural farming field"
+                loading="lazy">
+
+            <div class="about-image-label">
+                <span>🌱</span>
+                <div>
+                    <strong>Growing Together</strong>
+                    <p>Technology for agriculture</p>
+                </div>
             </div>
 
         </div>
 
-    </section>
 
+        <div class="about-content">
 
-    <!-- ================= FEATURES ================= -->
+            <span class="section-label">ABOUT TRACEROOT</span>
 
-    <section class="section features-section" id="features">
+            <h2>
+                Connecting Agriculture Through
+                <span>Technology</span>
+            </h2>
 
-        <div class="container">
+            <p>
+                TraceRoot is an agriculture marketplace platform designed
+                to connect farmers and customers through digital technology.
+            </p>
 
-            <div class="section-heading">
+            <p>
+                The platform brings together agricultural product discovery,
+                crop categories, farmer product management and Telangana
+                market-rate information in one place.
+            </p>
 
-                <span class="section-label">Why Traceroot?</span>
+            <div class="about-points">
 
-                <h2>Smart Features for Agriculture</h2>
+                <div>
+                    <span>✓</span>
+                    <p>Direct farmer-to-customer connection</p>
+                </div>
 
-                <p>
-                    Technology that helps farmers and customers
-                    make better agricultural decisions.
-                </p>
+                <div>
+                    <span>✓</span>
+                    <p>Agricultural product discovery</p>
+                </div>
 
-            </div>
+                <div>
+                    <span>✓</span>
+                    <p>Market price information</p>
+                </div>
 
-            <div class="features-grid">
-
-                <article class="feature-card">
-
-                    <span class="feature-icon">🧑‍🌾</span>
-
-                    <h3>Direct Farmer Sales</h3>
-
-                    <p>
-                        Connect farmers and customers through
-                        a digital agricultural marketplace.
-                    </p>
-
-                </article>
-
-                <article class="feature-card">
-
-                    <span class="feature-icon">📊</span>
-
-                    <h3>Live Market Rates</h3>
-
-                    <p>
-                        Explore agricultural market information
-                        and available commodity prices.
-                    </p>
-
-                </article>
-
-                <article class="feature-card">
-
-                    <span class="feature-icon">🌱</span>
-
-                    <h3>Crop Tracking</h3>
-
-                    <p>
-                        Explore crop-specific information
-                        and agricultural market updates.
-                    </p>
-
-                </article>
-
-                <article class="feature-card">
-
-                    <span class="feature-icon">📦</span>
-
-                    <h3>Demand and Supply</h3>
-
-                    <p>
-                        Support better product discovery
-                        and agricultural demand tracking.
-                    </p>
-
-                </article>
+                <div>
+                    <span>✓</span>
+                    <p>Dedicated farmer and customer dashboards</p>
+                </div>
 
             </div>
+
+            <a href="{{ url_for('crops_page') }}" class="btn btn-primary">
+                Explore TraceRoot →
+            </a>
 
         </div>
 
-    </section>
+    </div>
+</section>
 
 
-    <!-- ================= ABOUT ================= -->
+<!-- =========================
+     CALL TO ACTION
+========================= -->
 
-    <section class="section about-section" id="about">
+<section class="cta-section">
 
-        <div class="container about-container">
+    <div class="container cta-container">
 
-            <div class="about-image">
+        <div class="cta-content">
 
-                <img
-                    src="https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?w=900&auto=format&fit=crop"
-                    alt="Agricultural farmer working in a field"
-                    loading="lazy">
+            <span class="cta-label">JOIN THE TRACEROOT COMMUNITY</span>
 
-            </div>
+            <h2>
+                Be Part of a Smarter
+                <span>Agricultural Future</span>
+            </h2>
 
-            <div class="about-content">
-
-                <span class="section-label">About Our Platform</span>
-
-                <h2>Building a Better Digital Agriculture Ecosystem</h2>
-
-                <p>
-                    Traceroot is an agriculture-focused platform
-                    designed to connect farmers and customers.
-                </p>
-
-                <p>
-                    The platform brings together direct farmer sales,
-                    product discovery, market-rate information,
-                    and crop-specific tracking.
-                </p>
-
-                <a href="{{ url_for('crops_page') }}"
-                   class="btn btn-primary">
-                    Discover Traceroot →
-                </a>
-
-            </div>
-
-        </div>
-
-    </section>
-
-
-    <!-- ================= CALL TO ACTION ================= -->
-
-    <section class="section cta-section">
-
-        <div class="container cta-container">
-
-            <div>
-
-                <h2>Be Part of the Agriculture Community</h2>
-
-                <p>
-                    Discover agricultural products and connect
-                    with the Traceroot marketplace.
-                </p>
-
-            </div>
+            <p>
+                Discover agricultural products, connect with farmers
+                and explore market information through TraceRoot.
+            </p>
 
             <div class="cta-buttons">
 
                 {% if session.get('user_id') %}
 
-                    <a href="{{ url_for('index') }}"
-                       class="btn btn-light">
-                        Explore Marketplace
-                    </a>
+                    {% if session.get('role') == 'farmer' %}
+
+                        <a href="{{ url_for('farmer_dashboard') }}" class="btn btn-light">
+                            Farmer Dashboard →
+                        </a>
+
+                    {% elif session.get('role') == 'customer' %}
+
+                        <a href="{{ url_for('customer_dashboard') }}" class="btn btn-light">
+                            Customer Dashboard →
+                        </a>
+
+                    {% elif session.get('role') == 'admin' %}
+
+                        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light">
+                            Admin Dashboard →
+                        </a>
+
+                    {% endif %}
 
                 {% else %}
 
-                    <a href="{{ url_for('register') }}"
-                       class="btn btn-light">
-                        Get Started
+                    <a href="{{ url_for('register') }}" class="btn btn-light">
+                        Create Account →
                     </a>
 
-                    <a href="{{ url_for('farmer_register') }}"
-                       class="btn btn-outline-light">
-                        Join as Farmer
+                    <a href="{{ url_for('farmer_register') }}" class="btn btn-cta-outline">
+                        Register as Farmer
                     </a>
 
                 {% endif %}
@@ -624,12 +762,20 @@
 
         </div>
 
-    </section>
+        <div class="cta-decoration">
+            🌿
+        </div>
+
+    </div>
+
+</section>
 
 </main>
 
 
-<!-- ================= FOOTER ================= -->
+<!-- =========================
+     FOOTER
+========================= -->
 
 <footer class="footer">
 
@@ -639,31 +785,34 @@
 
             <a href="{{ url_for('index') }}" class="logo footer-logo">
                 <span class="logo-icon">🌱</span>
-                <span>TraceRoot</span>
+                <span class="logo-text">Trace<span>Root</span></span>
             </a>
 
             <p>
-                Connecting farmers, customers, and agricultural
-                market information through technology.
+                Connecting farmers, customers and agricultural
+                opportunities through technology.
             </p>
 
+            <div class="footer-social">
+                <a href="#top" aria-label="Back to home">Home</a>
+                <a href="#about" aria-label="About TraceRoot">About</a>
+                <a href="#products" aria-label="Explore products">Products</a>
+            </div>
+
         </div>
+
 
         <div class="footer-links">
 
-            <h3>Quick Links</h3>
+            <h3>Explore</h3>
 
             <a href="{{ url_for('index') }}">Home</a>
-
+            <a href="{{ url_for('crops_page') }}">Explore Crops</a>
             <a href="#products">Products</a>
-
-            <a href="{{ url_for('crops_page') }}">Crop Rates</a>
-
             <a href="#market-rates">Market Rates</a>
 
-            <a href="#about">About</a>
-
         </div>
+
 
         <div class="footer-links">
 
@@ -671,39 +820,57 @@
 
             {% if session.get('user_id') %}
 
+                {% if session.get('role') == 'admin' %}
+                    <a href="{{ url_for('admin_dashboard') }}">Admin Dashboard</a>
+                {% elif session.get('role') == 'farmer' %}
+                    <a href="{{ url_for('farmer_dashboard') }}">Farmer Dashboard</a>
+                {% elif session.get('role') == 'customer' %}
+                    <a href="{{ url_for('customer_dashboard') }}">Customer Dashboard</a>
+                {% endif %}
+
                 <a href="{{ url_for('logout') }}">Logout</a>
 
             {% else %}
 
                 <a href="{{ url_for('login') }}">Login</a>
-
                 <a href="{{ url_for('register') }}">Customer Registration</a>
-
                 <a href="{{ url_for('farmer_register') }}">Farmer Registration</a>
 
             {% endif %}
 
         </div>
 
-    </div>
 
-    <div class="footer-bottom">
+        <div class="footer-links">
 
-        <div class="container">
+            <h3>Our Platform</h3>
 
-            <p>
-                &copy; {{ now.year if now is defined else 2026 }}
-                Traceroot. All rights reserved.
-            </p>
+            <a href="#features">Features</a>
+            <a href="#about">About TraceRoot</a>
+            <a href="#market-rates">Market Information</a>
 
         </div>
+
+    </div>
+
+
+    <div class="container footer-bottom">
+
+        <p>
+            © {{ now.year if now is defined else 2026 }}
+            TraceRoot. All rights reserved.
+        </p>
+
+        <p>Built for a smarter agricultural future 🌱</p>
 
     </div>
 
 </footer>
 
 
-<!-- ================= NOTIFICATIONS ================= -->
+<!-- =========================
+     NOTIFICATION CONTAINER
+========================= -->
 
 <div
     id="messageContainer"
@@ -713,10 +880,11 @@
 </div>
 
 
-<!-- ================= JAVASCRIPT ================= -->
+<!-- =========================
+     JAVASCRIPT
+========================= -->
 
-<script src="{{ url_for('static', filename='script.js') }}"
-        defer></script>
+<script src="{{ url_for('static', filename='script.js') }}" defer></script>
 
 </body>
 </html>
