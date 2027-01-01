@@ -823,8 +823,6 @@ def initialize_product_features(run_integrity_check=False):
 # ==================================================
 
 
-
-
 def seed_sample_products():
     """
     Insert demo products with individual online images,
@@ -850,21 +848,21 @@ def seed_sample_products():
 
     # Individual online image URL for every demo product.
     product_images = {
-        "Tomato": "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=500",
-        "Onion": "https://images.unsplash.com/photo-1508747703725-719777637510?w=500",
-        "Potato": "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500",
-        "Carrot": "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=500",
-        "Green Chilli": "https://images.unsplash.com/photo-1588252303782-cb80119abd6d?w=500",
-        "Banana": "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500",
-        "Apple": "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500",
-        "Mango": "https://images.unsplash.com/photo-1553279768-865429fa0078?w=500",
-        "Spinach": "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500",
-        "Coriander": "https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=500",
-        "Cabbage": "https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?w=500",
-        "Cauliflower": "https://images.unsplash.com/photo-1568584711271-6c929fb49b60?w=500",
-        "Papaya": "https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?w=500",
-        "Grapes": "https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500",
-    }
+    "Tomato": "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=500",
+    "Onion": "https://images.unsplash.com/photo-1508747703725-719777637510?w=500",
+    "Potato": "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500",
+    "Carrot": "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=500",
+    "Green Chilli": "https://freshindiaorganics.com/cdn/shop/products/Artboard_1_copy.jpg?v=1686986789",
+    "Banana": "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500",
+    "Apple": "https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500",
+    "Mango": "https://images.unsplash.com/photo-1553279768-865429fa0078?w=500",
+    "Spinach": "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500",
+    "Coriander": "https://images.unsplash.com/photo-1601493700631-2b16ec4b4716?w=500",
+    "Cabbage": "https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?w=500",
+    "Cauliflower": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Chou-fleur_02.jpg",
+    "Papaya": "https://images.unsplash.com/photo-1517282009859-f000ec3b26fe?w=500",
+    "Grapes": "https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500",
+}
 
     # name, category, unit, retail price, description,
     # rating, rating count, stock, demo mandi rate per kg
@@ -910,7 +908,6 @@ def seed_sample_products():
 
             if warehouse:
                 warehouse_id = warehouse["id"]
-
             else:
                 cursor = connection.execute(
                     """
@@ -923,7 +920,6 @@ def seed_sample_products():
                         now
                     )
                 )
-
                 warehouse_id = cursor.lastrowid
 
             # Process all demo products.
@@ -948,30 +944,23 @@ def seed_sample_products():
                 ).fetchone()
 
                 if existing:
-
                     product_id = existing["id"]
 
-                    # Update the existing demo product unit.
+                    # Sync category and unit for existing demo products.
                     connection.execute(
                         """
                         UPDATE products
-                        SET unit = ?
+                        SET category = ?, unit = ?
                         WHERE id = ?
                           AND farmer_id IS NULL
                         """,
-                        (unit, product_id)
+                        (category, unit, product_id)
                     )
 
-                    # Update missing or previous Unsplash demo images.
-                    current_image = existing["image"] or ""
+                    # Update missing or outdated demo product images.
+                    current_image = (existing["image"] or "").strip()
 
-                    if (
-                        not current_image
-                        or (
-                            "images.unsplash.com" in current_image
-                            and current_image != image_url
-                        )
-                    ):
+                    if image_url and current_image != image_url:
                         connection.execute(
                             """
                             UPDATE products
@@ -981,11 +970,9 @@ def seed_sample_products():
                             """,
                             (image_url, product_id)
                         )
-
                         images_updated += 1
 
                 else:
-
                     # Insert new demo product.
                     cursor = connection.execute(
                         """
@@ -1008,7 +995,6 @@ def seed_sample_products():
                             now
                         )
                     )
-
                     product_id = cursor.lastrowid
                     inserted += 1
 
@@ -1025,7 +1011,6 @@ def seed_sample_products():
                 ).fetchone()
 
                 if not stock_exists:
-
                     connection.execute(
                         """
                         INSERT INTO inventory
@@ -1045,12 +1030,10 @@ def seed_sample_products():
                             now
                         )
                     )
-
                     inventory_inserted += 1
 
                 # Insert illustrative market rates only for kg products.
                 if unit == "kg" and demo_market_rate is not None:
-
                     rate_exists = connection.execute(
                         """
                         SELECT id
@@ -1062,7 +1045,6 @@ def seed_sample_products():
                     ).fetchone()
 
                     if not rate_exists:
-
                         rate_per_kg = float(demo_market_rate)
 
                         connection.execute(
@@ -1099,10 +1081,8 @@ def seed_sample_products():
                                 now
                             )
                         )
-
                         rates_inserted += 1
 
-        # The database transaction has completed successfully here.
         logger.info(
             "Demo seeding completed: %s products inserted, "
             "%s images updated, %s inventory records inserted, "
@@ -1116,8 +1096,6 @@ def seed_sample_products():
     except Exception:
         logger.exception("Demo product seeding failed.")
         raise
-
-
 # ==================================================
 # DEFAULT ADMIN ACCOUNT
 # ==================================================
@@ -2095,7 +2073,7 @@ def get_products():
             params.extend([keyword, keyword, keyword])
 
         if category and category.lower() != "all":
-            sql += " AND p.category = ?"
+            sql += " AND LOWER(TRIM(COALESCE(p.category, ''))) = LOWER(TRIM(?))"
             params.append(category)
 
         sql += " ORDER BY p.id DESC"
@@ -2130,8 +2108,6 @@ def farmer_get_products():
         "count": len(products),
         "products": [build_product_response(p) for p in products]
     })
-
-
 @app.route("/api/farmer/products/<int:product_id>", methods=["PUT", "POST"])
 @farmer_required
 def farmer_update_product(product_id):
@@ -2953,7 +2929,12 @@ def market_sync_history():
 @app.route("/api/demand/search", methods=["POST"])
 def track_product_search():
     data = read_request_data()
-    term = str(data.get("term", "")).strip()
+    term = str(
+        data.get("term")
+        or data.get("search")
+        or data.get("query")
+        or ""
+    ).strip()
     region = str(data.get("region", "")).strip()
     if not term:
         return error_response("Search term is required.")
@@ -2963,7 +2944,6 @@ def track_product_search():
         ("search", region, term, "product_search", datetime.now().isoformat())
     )
     return success_response("Search activity recorded.")
-
 
 @app.route("/api/demand/cart", methods=["POST"])
 @login_required
@@ -3125,9 +3105,6 @@ def health():
 
 
 
-# ==================================================
-# INITIALIZE & RUN
-# ==================================================
 
 
 
@@ -3181,15 +3158,6 @@ def product_image(filename):
         filename
     )
 
-
-# ==================================================
-# APPLICATION ENTRY POINT
-# ==================================================
-
-
-# ==================================================
-# APPLICATION ENTRY POINT
-# ==================================================
 
 # ==================================================
 # SEARCH ENGINE DISCOVERY (public pages only)

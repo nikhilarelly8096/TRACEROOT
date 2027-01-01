@@ -1,4 +1,3 @@
-
 "use strict";
 
 /* ==========================================================
@@ -21,6 +20,13 @@ const API = {
 
 const FALLBACK_IMAGE =
     "https://images.unsplash.com/photo-1542838132-92c53300491e?w=600&auto=format&fit=crop";
+
+const CATEGORY_ORDER = [
+    "Fruits",
+    "Vegetables",
+    "Leafy Greens",
+    "Other"
+];
 
 
 /* =========================
@@ -51,7 +57,7 @@ const $$ = (selector, parent = document) =>
 
 
 /* =========================
-   4. HTML SECURITY HELPERS
+   4. HTML & DATA HELPERS
 ========================= */
 
 function escapeHtml(value) {
@@ -88,6 +94,18 @@ function safeImageUrl(value) {
     }
 
     return FALLBACK_IMAGE;
+}
+
+
+function normalizeCategory(raw) {
+    const value = String(raw || "").trim().toLowerCase();
+
+    if (!value) return "Other";
+    if (value.includes("fruit")) return "Fruits";
+    if (value.includes("leaf") || value.includes("green")) return "Leafy Greens";
+    if (value.includes("veg")) return "Vegetables";
+
+    return "Other";
 }
 
 
@@ -214,10 +232,7 @@ async function apiRequest(url, options = {}) {
             data = await response.json();
         } else {
             const text = await response.text();
-
-            data = {
-                message: text
-            };
+            data = { message: text };
         }
 
         if (response.status === 401) {
@@ -267,21 +282,13 @@ function initializeNavigation() {
 
     menuToggle.addEventListener("click", () => {
         const isOpen = navigation.classList.toggle("open");
-
-        menuToggle.setAttribute(
-            "aria-expanded",
-            String(isOpen)
-        );
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
     });
 
     $$(".navigation a").forEach(link => {
         link.addEventListener("click", () => {
             navigation.classList.remove("open");
-
-            menuToggle.setAttribute(
-                "aria-expanded",
-                "false"
-            );
+            menuToggle.setAttribute("aria-expanded", "false");
         });
     });
 
@@ -291,11 +298,7 @@ function initializeNavigation() {
             !menuToggle.contains(event.target)
         ) {
             navigation.classList.remove("open");
-
-            menuToggle.setAttribute(
-                "aria-expanded",
-                "false"
-            );
+            menuToggle.setAttribute("aria-expanded", "false");
         }
     });
 }
@@ -310,6 +313,7 @@ function showProductLoading() {
 
     if (!grid) return;
 
+    grid.className = "product-grid";
     grid.innerHTML = `
         <div class="loading-state">
             <span class="loading-spinner"></span>
@@ -324,6 +328,7 @@ function showProductEmpty(message = "No products found.") {
 
     if (!grid) return;
 
+    grid.className = "product-grid";
     grid.innerHTML = `
         <div class="empty-state">
             <span style="font-size:32px;">🥬</span>
@@ -342,8 +347,10 @@ function createProductCard(product) {
 
     const name = escapeHtml(product.name || "Unnamed Product");
 
-    const category = escapeHtml(
-        product.category || "Agriculture"
+    const rawCategory = product.category || "Agriculture";
+    const displayGroup = normalizeCategory(rawCategory);
+    const categoryLabel = escapeHtml(
+        displayGroup !== "Other" ? displayGroup : rawCategory
     );
 
     const description = escapeHtml(
@@ -351,9 +358,7 @@ function createProductCard(product) {
     );
 
     const image = escapeHtml(getProductImage(product));
-
     const unit = escapeHtml(product.unit || "unit");
-
     const price = formatPrice(product.price);
 
     const stock = Number(
@@ -378,7 +383,7 @@ function createProductCard(product) {
         : "0";
 
     return `
-        <article class="product-card">
+        <article class="product-card" data-category="${escapeHtml(displayGroup)}">
 
             <img
                 src="${image}"
@@ -389,7 +394,7 @@ function createProductCard(product) {
             <div class="product-card-content">
 
                 <span class="product-category">
-                    ${category}
+                    ${categoryLabel}
                 </span>
 
                 <h3>${name}</h3>
@@ -438,7 +443,7 @@ function createProductCard(product) {
 
 
 /* =========================
-   10. RENDER PRODUCTS
+   10. RENDER PRODUCTS (GROUPED)
 ========================= */
 
 function renderProducts(products) {
@@ -451,9 +456,51 @@ function renderProducts(products) {
         return;
     }
 
-    grid.innerHTML = products
-        .map(createProductCard)
+    const activeGroup = state.activeCategory
+        ? normalizeCategory(state.activeCategory)
+        : "";
+
+    if (activeGroup) {
+        grid.className = "product-grid";
+        grid.innerHTML = products.map(createProductCard).join("");
+        return;
+    }
+
+    const grouped = {
+        Fruits: [],
+        Vegetables: [],
+        "Leafy Greens": [],
+        Other: []
+    };
+
+    products.forEach(product => {
+        const group = normalizeCategory(product.category);
+        grouped[group].push(product);
+    });
+
+    const sectionsHtml = CATEGORY_ORDER
+        .filter(group => grouped[group].length > 0)
+        .map(group => `
+            <section class="category-group" data-group="${escapeHtml(group)}">
+                <div class="category-group-header">
+                    <h3>${escapeHtml(group)}</h3>
+                    <span>${grouped[group].length} items</span>
+                </div>
+                <div class="product-grid">
+                    ${grouped[group].map(createProductCard).join("")}
+                </div>
+            </section>
+        `)
         .join("");
+
+    if (!sectionsHtml) {
+        grid.className = "product-grid";
+        grid.innerHTML = products.map(createProductCard).join("");
+        return;
+    }
+
+    grid.className = "product-groups";
+    grid.innerHTML = sectionsHtml;
 }
 
 
@@ -487,7 +534,6 @@ async function loadProducts(
     }
 
     const query = params.toString();
-
     const url = query
         ? `${API.products}?${query}`
         : API.products;
@@ -507,7 +553,6 @@ async function loadProducts(
         showProductEmpty(
             "Unable to load products. Please check your connection."
         );
-
         return;
     }
 
@@ -515,7 +560,6 @@ async function loadProducts(
         showProductEmpty(
             data.message || "Unable to load products."
         );
-
         return;
     }
 
@@ -533,7 +577,15 @@ async function loadProducts(
 
     state.products = products;
 
-    renderProducts(products);
+    const filteredProducts = state.activeCategory
+        ? products.filter(
+            product =>
+                normalizeCategory(product.category) ===
+                normalizeCategory(state.activeCategory)
+          )
+        : products;
+
+    renderProducts(filteredProducts);
 }
 
 
@@ -550,11 +602,7 @@ function initializeProductSearch() {
     function performSearch() {
         const search = searchInput.value.trim();
 
-        loadProducts(
-            search,
-            state.activeCategory
-        );
-
+        loadProducts(search, state.activeCategory);
         recordSearch(search);
     }
 
@@ -588,12 +636,10 @@ function initializeProductSearch() {
 
 function updateActiveFilter(category) {
     $$(".filter-buttons [data-category]").forEach(button => {
-        const buttonCategory =
-            button.dataset.category || "";
-
+        const buttonCategory = button.dataset.category || "";
         const active =
-            buttonCategory.toLowerCase() ===
-            category.toLowerCase();
+            normalizeCategory(buttonCategory) === normalizeCategory(category) &&
+            (buttonCategory === "" ? category === "" : true);
 
         button.classList.toggle("active", active);
     });
@@ -605,13 +651,11 @@ function initializeCategoryFilters() {
 
     filters.forEach(button => {
         button.addEventListener("click", () => {
-            const category =
-                button.dataset.category || "";
+            const category = button.dataset.category || "";
 
             updateActiveFilter(category);
 
             const searchInput = $("#productSearch");
-
             if (searchInput) {
                 searchInput.value = "";
             }
@@ -629,21 +673,17 @@ function initializeCategoryFilters() {
 function initializeCategoryCards() {
     $$(".category-card[data-category]").forEach(card => {
         card.addEventListener("click", () => {
-            const category =
-                card.dataset.category || "";
+            const category = card.dataset.category || "";
 
             const searchInput = $("#productSearch");
-
             if (searchInput) {
                 searchInput.value = "";
             }
 
             updateActiveFilter(category);
-
             loadProducts("", category);
 
             const productSection = $("#products");
-
             if (productSection) {
                 productSection.scrollIntoView({
                     behavior: "smooth",
@@ -724,7 +764,6 @@ async function addToCart(productId, quantity = 1) {
             data.message || "Unable to add product to cart.",
             "error"
         );
-
         return;
     }
 
@@ -742,11 +781,11 @@ async function addToCart(productId, quantity = 1) {
 ========================= */
 
 function initializeProductEvents() {
-    const grid = $("#productGrid");
+    const section = $("#products");
 
-    if (!grid) return;
+    if (!section) return;
 
-    grid.addEventListener("click", event => {
+    section.addEventListener("click", event => {
         const button = event.target.closest(".add-cart-button");
 
         if (!button || button.disabled) {
@@ -841,7 +880,6 @@ function renderMarketRates(rates) {
                 </td>
             </tr>
         `;
-
         return;
     }
 
@@ -892,7 +930,6 @@ async function loadMarketPrices() {
                 </td>
             </tr>
         `;
-
         return;
     }
 
@@ -904,7 +941,6 @@ async function loadMarketPrices() {
                 </td>
             </tr>
         `;
-
         return;
     }
 
@@ -923,13 +959,11 @@ async function loadMarketPrices() {
                 </td>
             </tr>
         `;
-
         console.error("Unexpected market API response:", data);
         return;
     }
 
     state.marketRates = rates;
-
     renderMarketRates(rates);
 }
 
@@ -956,21 +990,14 @@ function initializeTraceroot() {
     console.log("TraceRoot frontend initialized.");
 
     initializeNavigation();
-
     initializeProductSearch();
-
     initializeCategoryFilters();
-
     initializeCategoryCards();
-
     initializeProductEvents();
-
     initializeFooterYear();
 
     loadProducts();
-
     loadMarketPrices();
-
     updateCartCount();
 }
 
@@ -980,13 +1007,9 @@ function initializeTraceroot() {
 ========================= */
 
 window.loadProducts = loadProducts;
-
 window.loadMarketPrices = loadMarketPrices;
-
 window.addToCart = addToCart;
-
 window.updateCartCount = updateCartCount;
-
 window.showMessage = showMessage;
 
 
